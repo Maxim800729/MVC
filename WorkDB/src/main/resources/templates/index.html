@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${title}">Home Page</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        a.btn { border:2px solid #000; font-size:16px; text-decoration:none; margin:6px; padding:6px 10px; display:inline-block; }
+        .addAll { background:#d00; color:#fff; }
+        .addClear { background:#080; color:#fff; }
+        .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+
+        table.grid { border-collapse:collapse; width:100%; }
+        table.grid th, table.grid td { border:1px solid #000; padding:6px 10px; }
+        table.grid th { background:#f2f2f2; user-select:none; }
+        table.grid th.sortable { cursor:pointer; }
+        .arrow { margin-left:6px; opacity:.7; }
+        button.del { padding:4px 8px; cursor:pointer; }
+    </style>
+</head>
+<body>
+
+<div class="bar">
+    <a class="btn addAll"  th:href="@{/api/teacher/addAuthor}">ADD ALL</a>
+    <a class="btn addClear" th:href="@{/api/teacher/clear}">CLEAR</a>
+
+    <span>DB sort:</span>
+    <a class="btn" th:href="@{/api/teacher/list(sort='id',dir=${dir=='asc' and sort=='id' ? 'desc':'asc'})}">Id</a>
+    <a class="btn" th:href="@{/api/teacher/list(sort='firstName',dir=${dir=='asc' and sort=='firstName' ? 'desc':'asc'})}">Name</a>
+    <a class="btn" th:href="@{/api/teacher/list(sort='lastName',dir=${dir=='asc' and sort=='lastName' ? 'desc':'asc'})}">Surname</a>
+    <a class="btn" th:href="@{/api/teacher/list(sort='age',dir=${dir=='asc' and sort=='age' ? 'desc':'asc'})}">Age</a>
+
+    <span>Stream sort:</span>
+    <a class="btn" th:href="@{/api/teacher/list-stream(sort='lastName',dir='asc')}">Last ASC</a>
+    <a class="btn" th:href="@{/api/teacher/list-stream(sort='lastName',dir='desc')}">Last DESC</a>
+</div>
+
+<table th:if="${teachers != null and !#lists.isEmpty(teachers)}" id="teachersTable" class="grid">
+    <thead>
+    <tr>
+        <th class="sortable" data-col="0" data-type="number">
+            Id <span class="arrow" th:text="${sort=='id' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </th>
+        <th class="sortable" data-col="1" data-type="string">
+            Name <span class="arrow" th:text="${sort=='firstName' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </th>
+        <th class="sortable" data-col="2" data-type="string">
+            Surname <span class="arrow" th:text="${sort=='lastName' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </th>
+        <th class="sortable" data-col="3" data-type="number">
+            Age <span class="arrow" th:text="${sort=='age' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </th>
+        <th>Btns</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="t : ${teachers}">
+        <td th:text="${t.id}">0</td>
+        <td th:text="${t.firstName}">Name</td>
+        <td th:text="${t.lastName}">Surname</td>
+        <td th:text="${t.age}">0</td>
+        <td>
+            <form class="del"
+                  onsubmit="return confirm('Are you sure you want to delete it?');"
+                  th:action="@{/api/teacher/delete/{id}(id=${t.id})}"
+                  method="post">
+                <input type="hidden" name="_method" value="DELETE">
+                <button class="del" type="submit">Delete</button>
+            </form>
+        </td>
+    </tr>
+    </tbody>
+</table>
+
+<h1 th:if="${teachers == null or #lists.isEmpty(teachers)}">Teacher is empty</h1>
+
+<script>
+    (function() {
+        const table = document.getElementById('teachersTable');
+        if (!table) return;
+
+        const arrows = table.querySelectorAll('th .arrow');
+        const state = { col: null, dir: 1 };
+
+        table.querySelectorAll('thead th.sortable').forEach(th => {
+            th.addEventListener('click', () => {
+                const col = parseInt(th.dataset.col, 10);
+                const type = th.dataset.type || 'string';
+
+                if (state.col === col) state.dir = -state.dir; else { state.col = col; state.dir = 1; }
+                arrows.forEach(a => a.textContent = '');
+                const arrow = th.querySelector('.arrow'); if (arrow) arrow.textContent = state.dir === 1 ? '▲' : '▼';
+
+                const tbody = table.tBodies[0];
+                const rows = Array.from(tbody.rows);
+                const getVal = r => r.cells[col].textContent.trim();
+
+                rows.sort((r1, r2) => {
+                    let a = getVal(r1), b = getVal(r2);
+                    if (type === 'number') {
+                        a = parseFloat(a.replace(',', '.')) || 0;
+                        b = parseFloat(b.replace(',', '.')) || 0;
+                        return (a - b) * state.dir;
+                    } else {
+                        return a.localeCompare(b, undefined, {sensitivity:'base'}) * state.dir;
+                    }
+                });
+
+                rows.forEach(r => tbody.appendChild(r));
+            });
+        });
+    })();
+</script>
+
+</body>
+</html>
